@@ -18,15 +18,20 @@ export class DriverResultService {
   private readonly BASE_URL = environment.baseUrl;
 
   getRaceResults(driverId: string, season: string): Observable<DriverDataResponse> {
-    const key = `race-results:${driverId}:${season}`;
+    const trimmedId = driverId.trim();
+    const trimmedSeason = season.trim();
+    const key = `race-results:${trimmedId}:${trimmedSeason}`;
     const cached = this.cache.get<DriverDataResponse>(key);
 
     if (cached) return of(cached);
 
     return this.http
-      .get<DriverDataResponse>(`${this.BASE_URL}/drivers/${driverId}/race-results`, {
-        params: { season },
-      })
+      .get<DriverDataResponse>(
+        `${this.BASE_URL}/drivers/${encodeURIComponent(trimmedId)}/race-results`,
+        {
+          params: { season: trimmedSeason },
+        },
+      )
       .pipe(tap((res) => this.cache.set(key, res, TTL_MS)));
   }
 
@@ -34,6 +39,7 @@ export class DriverResultService {
     driverId: string,
     currentSeason: string,
   ): Observable<DriverHistoricalData> {
+    const trimmedId = driverId.trim();
     const current = parseInt(currentSeason, 10);
 
     const pastSeasons: number[] = [];
@@ -43,7 +49,7 @@ export class DriverResultService {
       pastSeasons.push(year);
     }
 
-    const current$ = this.getRaceResults(driverId, currentSeason);
+    const current$ = this.getRaceResults(trimmedId, currentSeason);
 
     if (!pastSeasons.length) {
       return current$.pipe(map((current) => ({ current, historical: [], historicalAvg: 0 })));
@@ -55,7 +61,7 @@ export class DriverResultService {
     });
 
     const historical$ = pastSeasons.map((y) =>
-      this.getRaceResults(driverId, y.toString()).pipe(
+      this.getRaceResults(trimmedId, y.toString()).pipe(
         catchError(() => of({ firstname: '', lastname: '', season: y.toString(), results: [] })),
       ),
     );

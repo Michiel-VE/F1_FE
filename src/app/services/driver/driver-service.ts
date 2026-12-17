@@ -24,6 +24,21 @@ export class DriverService {
     );
   }
 
+  getDriverById(driverId: string): Observable<Driver> {
+    const trimmedId = driverId.trim();
+    const key = `drivers:id:${trimmedId}`;
+    const cached = this.cache.get<Driver>(key);
+    if (cached) return of(cached);
+
+    return this.http
+      .get<Driver>(`${environment.baseUrl}/drivers/${encodeURIComponent(trimmedId)}`)
+      .pipe(
+        tap((data) => {
+          if (data) this.cache.set(key, data, this.CACHE_TTL);
+        }),
+      );
+  }
+
   searchDrivers(query: string): Observable<Driver[]> {
     const trimmed = query.trim();
     if (!trimmed) return of([]);
@@ -52,15 +67,46 @@ export class DriverService {
     );
   }
 
-  getDriverCareerHistory(lastName: string): Observable<Driver[]> {
-    const normalized = lastName.trim().toLowerCase();
-    const key = `drivers:career:${normalized}`;
+  // Always use driver.id (UUID) for single-driver results so shared codes (like "HAR")
+  // or surnames never collide.
+  getDriverRaceResultsById<T>(driverId: string, season?: string): Observable<T> {
+    const trimmedId = driverId.trim();
+    const trimmedSeason = season?.trim() ?? '';
+    const key = `drivers:race-results:${trimmedId}:${trimmedSeason || 'all'}`;
+    const cached = this.cache.get<T>(key);
+    if (cached) return of(cached);
+
+    let params = new HttpParams();
+    if (trimmedSeason) {
+      params = params.set('season', trimmedSeason);
+    }
+
+    return this.http
+      .get<T>(`${environment.baseUrl}/drivers/${encodeURIComponent(trimmedId)}/race-results`, {
+        params,
+      })
+      .pipe(
+        tap((data) => {
+          if (data) this.cache.set(key, data, this.CACHE_TTL);
+        }),
+      );
+  }
+
+  getDriverCareerHistory(lastName: string, firstName?: string): Observable<Driver[]> {
+    const normLast = lastName.trim().toLowerCase();
+    const normFirst = (firstName ?? '').trim().toLowerCase();
+    const key = `drivers:career:${normLast}:${normFirst}`;
     const cached = this.cache.get<Driver[]>(key);
     if (cached) return of(cached);
 
     const encoded = encodeURIComponent(lastName.trim());
+    let params = new HttpParams();
+    if (firstName?.trim()) {
+      params = params.set('firstName', firstName.trim());
+    }
+
     return this.http
-      .get<Driver[]>(`${environment.baseUrl}/drivers/name/${encoded}/career-history`)
+      .get<Driver[]>(`${environment.baseUrl}/drivers/name/${encoded}/career-history`, { params })
       .pipe(
         tap((data) => {
           if (data?.length) this.cache.set(key, data, this.CACHE_TTL);

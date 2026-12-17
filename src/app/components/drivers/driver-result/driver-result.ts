@@ -1,4 +1,5 @@
-import { Component, inject, signal, computed, effect } from '@angular/core';
+import { Component, inject, signal, computed, effect, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { BaseChartDirective } from 'ng2-charts';
 import { ChartData, ChartOptions } from 'chart.js';
@@ -23,6 +24,7 @@ export class DriverResult {
     availableYears?: string[];
   };
   private service = inject(DriverResultService);
+  private destroyRef = inject(DestroyRef);
 
   readonly CURRENT_YEAR = new Date().getFullYear().toString();
   private readonly initialYear = this.data?.selectedYear ?? this.CURRENT_YEAR;
@@ -43,74 +45,83 @@ export class DriverResult {
       const year = this.selectedYear();
       const driverId = this.driver().driverId;
 
+      if (!year || !driverId) return;
+
       this.isLoading.set(true);
       this.error.set(null);
 
       if (year === this.CURRENT_YEAR) {
-        this.service.getRaceResultsWithHistory(driverId, year).subscribe({
-          next: (res) => {
-            const results = res.current.results ?? [];
-            this.rawResults.set(results);
-            this.historicalAvg.set(res.historicalAvg);
-            this.error.set(
-              results.length
-                ? null
-                : {
-                    message: `${this.driver().firstname} ${this.driver().lastname} did not participate during the ${year} season.`,
-                    canRetry: false,
-                    timestamp: new Date(),
-                  },
-            );
-            this.isLoading.set(false);
-          },
-          error: () => {
-            this.rawResults.set([]);
-            this.historicalAvg.set(0);
-            this.error.set({
-              message: `Failed to load ${year} race results.`,
-              canRetry: true,
-              timestamp: new Date(),
-            });
-            this.isLoading.set(false);
-          },
-        });
+        this.service
+          .getRaceResultsWithHistory(driverId, year)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: (res) => {
+              const results = res.current.results ?? [];
+              this.rawResults.set(results);
+              this.historicalAvg.set(res.historicalAvg);
+              this.error.set(
+                results.length
+                  ? null
+                  : {
+                      message: `${this.driver().firstname} ${this.driver().lastname} did not participate during the ${year} season.`,
+                      canRetry: false,
+                      timestamp: new Date(),
+                    },
+              );
+              this.isLoading.set(false);
+            },
+            error: () => {
+              this.rawResults.set([]);
+              this.historicalAvg.set(0);
+              this.error.set({
+                message: `Failed to load ${year} race results.`,
+                canRetry: true,
+                timestamp: new Date(),
+              });
+              this.isLoading.set(false);
+            },
+          });
       } else {
-        this.service.getRaceResults(driverId, year).subscribe({
-          next: (res) => {
-            const results = res.results ?? [];
-            this.rawResults.set(results);
-            this.historicalAvg.set(0);
-            this.error.set(
-              results.length
-                ? null
-                : {
-                    message: `${this.driver().firstname} ${this.driver().lastname} did not participate during the ${year} season.`,
-                    canRetry: false,
-                    timestamp: new Date(),
-                  },
-            );
-            this.isLoading.set(false);
-          },
-          error: () => {
-            this.rawResults.set([]);
-            this.historicalAvg.set(0);
-            this.error.set({
-              message: `Failed to load ${year} race results.`,
-              canRetry: true,
-              timestamp: new Date(),
-            });
-            this.isLoading.set(false);
-          },
-        });
+        this.service
+          .getRaceResults(driverId, year)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: (res) => {
+              const results = res.results ?? [];
+              this.rawResults.set(results);
+              this.historicalAvg.set(0);
+              this.error.set(
+                results.length
+                  ? null
+                  : {
+                      message: `${this.driver().firstname} ${this.driver().lastname} did not participate during the ${year} season.`,
+                      canRetry: false,
+                      timestamp: new Date(),
+                    },
+              );
+              this.isLoading.set(false);
+            },
+            error: () => {
+              this.rawResults.set([]);
+              this.historicalAvg.set(0);
+              this.error.set({
+                message: `Failed to load ${year} race results.`,
+                canRetry: true,
+                timestamp: new Date(),
+              });
+              this.isLoading.set(false);
+            },
+          });
       }
     });
 
-    effect(() => {
+    effect((onCleanup) => {
       this.selectedYear();
       this.rawResults();
-      setTimeout(() => {
+      const timerId = setTimeout(() => {
         window.dispatchEvent(new Event('resize'));
       }, 50);
+      onCleanup(() => clearTimeout(timerId));
     });
   }
 
