@@ -11,6 +11,7 @@ import {
 import { HttpClient } from '@angular/common/http';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { catchError, of } from 'rxjs';
+import { environment } from '../../../../environments/environment';
 
 interface RaceSummary {
   endDay?: string;
@@ -31,7 +32,6 @@ interface RaceSummary {
 export class Search implements OnInit {
   searchedYear = model<string>(new Date().getFullYear().toString());
   seasonCount = input<number>(10);
-  racesEndpoint = input<string | null>(null);
 
   topSeasonYear = signal<number>(new Date().getFullYear());
   years = computed<number[]>(() => {
@@ -52,10 +52,10 @@ export class Search implements OnInit {
       seasonYear: new FormControl(this.searchedYear(), { nonNullable: true }),
     });
 
-    const endpoint = this.racesEndpoint() ?? `/api/v1/races/${fallbackYear}`;
+    const url = `${environment.baseUrl}/races/${fallbackYear}`;
 
     this.http
-      .get<RaceSummary[] | { races?: RaceSummary[]; data?: RaceSummary[] }>(endpoint)
+      .get<RaceSummary[] | { races?: RaceSummary[]; data?: RaceSummary[] }>(url)
       .pipe(
         catchError(() => {
           this.topSeasonYear.set(fallbackYear);
