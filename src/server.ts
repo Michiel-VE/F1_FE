@@ -87,7 +87,10 @@ app.get('/sitemap.xml', (_req, res) => {
   res.type('application/xml').send(xml);
 });
 
-const angularApp = new AngularNodeAppEngine({ allowedHosts });
+const angularApp = new AngularNodeAppEngine({
+  allowedHosts,
+  trustProxyHeaders: true,
+});
 
 function injectScriptNonce(html: string, nonce: string): string {
   if (!nonce) {
