@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /prediction/
+
+Sitemap: https://f1.michielve.be/sitemap.xml

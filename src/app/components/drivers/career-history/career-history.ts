@@ -21,6 +21,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DriverService } from '../../../services/driver/driver-service';
 import { ModalService } from '../../../services/modal/modal';
+import { SeoService } from '../../../services/seo.service';
 import { DriverResult } from '../../drivers/driver-result/driver-result';
 import { Driver } from '../../../interfaces/driver';
 import { TeamSeason } from '../../../interfaces/team-season';
@@ -37,6 +38,7 @@ import { Error as ErrorBanner } from '../../common/error/error';
 export class CareerHistory implements OnInit {
   private driverService = inject(DriverService);
   private modalService = inject(ModalService);
+  private seoService = inject(SeoService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
@@ -227,7 +229,9 @@ export class CareerHistory implements OnInit {
           const exact = preferredDriverId
             ? matches.find((d) => d.driverId === preferredDriverId)
             : undefined;
-          this.selectedDriver.set(exact ?? matches[0]);
+          const driver = exact ?? matches[0];
+          this.selectedDriver.set(driver);
+          this.updateDriverSeo(driver);
         },
         error: () => {
           this.error.set({
@@ -237,6 +241,34 @@ export class CareerHistory implements OnInit {
           });
         },
       });
+  }
+
+  private updateDriverSeo(driver: Driver): void {
+    const fullName = `${driver.firstname} ${driver.lastname}`.trim();
+    const seasons = this.sortedSeasons();
+    const seasonCount = seasons.length;
+    const teams = this.distinctTeams();
+    const points = this.totalPoints();
+    const path = `/drivers/career-history/${encodeURIComponent(driver.lastname.toLowerCase())}`;
+
+    const description =
+      `${fullName} Formula 1 career history: ${seasonCount} seasons, ${points} points` +
+      (teams.length ? ` with ${teams.join(', ')}.` : '.');
+
+    this.seoService.update({
+      title: `${fullName} — F1 Career History & Stats | F1 App`,
+      description,
+      path,
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'Person',
+        name: fullName,
+        jobTitle: 'Formula 1 Racing Driver',
+        description,
+        birthDate: driver.birthday,
+        nationality: driver.country,
+      },
+    });
   }
 
   retry(): void {

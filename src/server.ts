@@ -9,26 +9,29 @@ import helmet from 'helmet';
 import crypto from 'node:crypto';
 import { join, resolve } from 'node:path';
 
-/**
- * Resolve the browser directory robustly for hosted environments
- */
 const browserDistFolder = process.env['BROWSER_DIST_FOLDER']
   ? resolve(process.env['BROWSER_DIST_FOLDER'])
   : join(import.meta.dirname, '../browser');
+
+const isProduction = process.env['NODE_ENV'] === 'production';
+
+const SITE_URL = (
+  process.env['SITE_URL'] ?? (isProduction ? 'https://f1.michielve.be' : 'http://localhost:4200')
+).replace(/\/+$/, '');
+
+const allowedHosts = isProduction
+  ? ['f1.michielve.be']
+  : ['f1.michielve.be', 'localhost', '127.0.0.1'];
 
 const app = express();
 
 app.set('trust proxy', true);
 
-// Generate a fresh per-request CSP nonce
 app.use((_req, res, next) => {
   res.locals['cspNonce'] = crypto.randomBytes(16).toString('base64');
   next();
 });
 
-/**
- * Helmet configuration
- */
 app.use((req, res, next) => {
   const nonce = `'nonce-${res.locals['cspNonce']}'`;
 
@@ -53,7 +56,38 @@ app.use((req, res, next) => {
   })(req, res, next);
 });
 
-const angularApp = new AngularNodeAppEngine();
+app.use((req, res, next) => {
+  if (req.path.startsWith('/prediction/')) {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  }
+  next();
+});
+
+app.get('/robots.txt', (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.sendFile(join(browserDistFolder, 'robots.txt'));
+});
+
+app.get('/sitemap.xml', (_req, res) => {
+  const urls = [
+    `${SITE_URL}/`,
+    `${SITE_URL}/drivers`,
+    `${SITE_URL}/drivers/career-history`,
+    `${SITE_URL}/teams`,
+    `${SITE_URL}/races`,
+  ];
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...urls.map((loc) => `  <url><loc>${loc}</loc></url>`),
+    '</urlset>',
+  ].join('\n');
+
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.type('application/xml').send(xml);
+});
+
+const angularApp = new AngularNodeAppEngine({ allowedHosts });
 
 function injectScriptNonce(html: string, nonce: string): string {
   if (!nonce) {
@@ -63,21 +97,6 @@ function injectScriptNonce(html: string, nonce: string): string {
   return html.replace(/<script(?![^>]*\bnonce=)/gi, `<script nonce="${nonce}"`);
 }
 
-/**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/{*splat}', (req, res) => {
- *   // Handle API request
- * });
- * ```
- */
-
-/**
- * Serve static files from /browser
- */
 app.use(
   express.static(browserDistFolder, {
     maxAge: '1y',
@@ -86,9 +105,6 @@ app.use(
   }),
 );
 
-/**
- * Handle all other requests by rendering the Angular application.
- */
 app.use((req, res, next) => {
   const nonce = res.locals['cspNonce'] as string;
 
@@ -122,10 +138,6 @@ app.use((req, res, next) => {
     .catch(next);
 });
 
-/**
- * Start the server if this module is the main entry point, or it is ran via PM2.
- * The server listens on the port defined by the `PORT` environment variable, or defaults to 4000.
- */
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
   const port = process.env['PORT'] || 4000;
   app.listen(port, (error) => {
@@ -137,7 +149,4 @@ if (isMainModule(import.meta.url) || process.env['pm_id']) {
   });
 }
 
-/**
- * Request handler used by the Angular CLI (for dev-server and during build) or Firebase Cloud Functions.
- */
 export const reqHandler = createNodeRequestHandler(app);
