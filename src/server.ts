@@ -23,6 +23,24 @@ const allowedHosts = isProduction
   ? ['f1.michielve.be']
   : ['f1.michielve.be', 'localhost', '127.0.0.1'];
 
+const KNOWN_PREFIXES = [
+  '/',
+  '/drivers',
+  '/teams',
+  '/races',
+  '/privacy-policy',
+  '/terms-of-service',
+  '/prediction',
+  '/login',
+];
+
+function isKnownRoutePath(pathname: string): boolean {
+  const normalized = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
+  return KNOWN_PREFIXES.some((prefix) =>
+    prefix === '/' ? normalized === '/' : normalized === prefix || normalized.startsWith(`${prefix}/`),
+  );
+}
+
 const app = express();
 
 app.set('trust proxy', true);
@@ -110,12 +128,13 @@ app.use(
 
 app.use((req, res, next) => {
   const nonce = res.locals['cspNonce'] as string;
+  const isNotFoundRoute = !isKnownRoutePath(req.path);
 
   angularApp
     .handle(req)
     .then(async (response) => {
       if (!response) {
-        next();
+        res.status(404).type('text/plain').send('Not Found');
         return;
       }
 
@@ -126,9 +145,14 @@ app.use((req, res, next) => {
         const headers = new Headers(response.headers);
         headers.delete('content-length');
 
+        const status = isNotFoundRoute ? 404 : response.status;
+        if (isNotFoundRoute) {
+          headers.set('X-Robots-Tag', 'noindex, nofollow');
+        }
+
         const patchedResponse = new Response(updatedHtml, {
-          status: response.status,
-          statusText: response.statusText,
+          status,
+          statusText: isNotFoundRoute ? 'Not Found' : response.statusText,
           headers,
         });
 
@@ -139,6 +163,11 @@ app.use((req, res, next) => {
       writeResponseToNodeResponse(response, res);
     })
     .catch(next);
+});
+
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error(err);
+  res.status(500).type('text/plain').send('Internal Server Error');
 });
 
 if (isMainModule(import.meta.url) || process.env['pm_id']) {

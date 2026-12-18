@@ -1,0 +1,54 @@
+<div class="relative min-h-screen overflow-hidden bg-[#060303] text-white">
+  <div
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_55%_at_25%_15%,rgba(153,12,18,0.22),transparent_65%)]"
+  ></div>
+  <div
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:56px_56px]"
+  ></div>
+
+  <main class="relative mx-auto max-w-6xl px-6 py-16 md:py-24">
+    <div class="mb-6 h-[2px] w-10 bg-[#e10600]"></div>
+
+    <h1 class="mt-4 text-5xl font-black uppercase leading-[0.98] tracking-tight sm:text-7xl">
+      <span class="block text-white">Sector</span>
+      <span class="block text-[#e10600]">Not Found</span>
+      <span class="block text-white">404</span>
+    </h1>
+
+    <p class="mt-6 max-w-xl text-base leading-relaxed text-gray-400">
+      The requested route does not exist in the Formula 1 archive or has been retired. Return to the
+      main interface or jump directly to an active dataset.
+    </p>
+
+    <div class="mt-8 flex flex-wrap items-center gap-4">
+      <a
+        routerLink="/"
+        class="inline-flex items-center gap-3 rounded-md border border-white/15 bg-[#120b0b] px-5 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white transition hover:border-[#e10600]/70 hover:bg-[#1a0d0d]"
+      >
+        <span>Return to Interface</span>
+        <span aria-hidden="true" class="text-[#e10600]">&gt;</span>
+      </a>
+    </div>
+
+    <section class="mt-14 grid gap-6 md:grid-cols-2">
+      @for (endpoint of endpoints(); track endpoint.title) {
+        <a
+          [routerLink]="endpoint.linkTo"
+          [state]="endpoint.state"
+          class="group block rounded-xl border border-white/10 bg-[#0b0707]/95 p-7 transition hover:border-white/25"
+        >
+          <h2 class="text-xl font-bold tracking-tight text-white">{{ endpoint.title }}</h2>
+          <p class="mt-2 text-sm text-gray-400">{{ endpoint.desc }}</p>
+          <span
+            class="mt-6 inline-flex items-center gap-3 rounded border border-white/10 bg-[#120e0e] px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/90 transition group-hover:border-white/25"
+          >
+            <span>{{ endpoint.btn }}</span>
+            <span aria-hidden="true">&gt;</span>
+          </span>
+        </a>
+      }
+    </section>
+  </main>
+</div>

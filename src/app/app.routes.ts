@@ -152,4 +152,15 @@ export const routes: Routes = [
       },
     },
   },
+  {
+    path: '**',
+    loadComponent: () => import('./components/not-found/not-found').then((m) => m.NotFound),
+    data: {
+      seo: {
+        title: '404 — Page Not Found | F1 App',
+        description: 'The requested Formula 1 App page could not be found.',
+        robots: 'noindex, nofollow',
+      },
+    },
+  },
 ];
